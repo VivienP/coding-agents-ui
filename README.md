@@ -1,6 +1,6 @@
-# Vivien UI
+# Coding Agents UI
 
-An unofficial, personal version of the T3 Code interface, based on **T3 Code 0.1.17**.
+A custom interface for running coding agents such as Claude Code and Codex. It is an unofficial, personal version of the **T3 Code 0.1.17** interface, and shows up as "Vivien UI" in the app.
 
 > **Unofficial.** This project is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. For the official app, go to [t3.codes](https://t3.codes) or [pingdotgg/t3code](https://github.com/pingdotgg/t3code).
 
@@ -42,8 +42,8 @@ The theme is separate from the build. You can use it in the official app without
 ## Build
 
 ```sh
-git clone -c core.longpaths=true https://github.com/VivienP/vivien-custom-ui.git
-cd vivien-custom-ui
+git clone -c core.longpaths=true https://github.com/VivienP/coding-agents-ui.git
+cd coding-agents-ui
 npx -y pnpm@12.26.0 install --frozen-lockfile --filter "@t3tools/web..."
 npx -y pnpm@12.26.0 --filter @t3tools/web exec vp build
 ```
