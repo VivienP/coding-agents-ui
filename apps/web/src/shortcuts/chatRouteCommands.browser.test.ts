@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { subscribePreviewAction, type PreviewAction } from "../components/preview/previewActionBus";
 import * as chatThreadActions from "../lib/chatThreadActions";
+import * as subchats from "../lib/startSubchat";
 import { isMacPlatform } from "../lib/utils";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "../state/server";
@@ -13,6 +14,7 @@ import { installChatRouteCommands } from "./chatRouteCommands";
 
 vi.mock(import("../state/session"), { spy: true });
 vi.mock(import("../lib/chatThreadActions"), { spy: true });
+vi.mock(import("../lib/startSubchat"), { spy: true });
 
 type Match = {
   readonly routeId: string;
@@ -77,6 +79,39 @@ describe("chat route commands", () => {
 
     navigate(CHAT);
     expect(pressEscape().defaultPrevented).toBe(true);
+  });
+
+  it("opens a sub-chat of the chat on screen, even from the terminal", () => {
+    const { router } = routerAt([
+      ...CHAT,
+      {
+        routeId: "/_chat/$environmentId/$threadId",
+        pathname: "/local/thread-1",
+        params: { environmentId: "local", threadId: "thread-1" },
+      },
+    ]);
+    using start = vi.spyOn(subchats, "startSubchat").mockResolvedValue(undefined);
+    using stack = new DisposableStack();
+    stack.defer(installChatRouteCommands(router));
+    // A terminal keeps Ctrl+Shift keys to itself.
+    const terminal = document.createElement("textarea");
+    terminal.addEventListener("keydown", (event) => event.stopPropagation());
+    document.body.append(terminal);
+    stack.defer(() => terminal.remove());
+    const event = new KeyboardEvent("keydown", {
+      key: "U",
+      ctrlKey: true,
+      shiftKey: true,
+      cancelable: true,
+      bubbles: true,
+    });
+    terminal.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(start).toHaveBeenCalledExactlyOnceWith(
+      router,
+      { environmentId: "local", threadId: "thread-1" },
+      expect.any(Function),
+    );
   });
 
   it("leaves browser shortcuts to the app unless the focused right panel shows a browser", () => {

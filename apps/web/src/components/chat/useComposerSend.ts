@@ -1,3 +1,4 @@
+import { pendingSubchatFamily } from "../sidebar/subchatContext";
 import * as Equal from "effect/Equal";
 import { type M, useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -1199,8 +1200,19 @@ export function useComposerSend(input: ComposerSendInput) {
     // Records bind attachments by the id each side knows: the local id for the optimistic
     // row, the upload id (or local id on the data-URL path) on the wire; the server
     // rebinds them to the persisted id.
-    const buildOutgoingMessageContext = (attachmentIds: ReadonlyArray<string>) =>
-      buildMessageContext({
+    const messageIdForSend = newMessageId();
+    // A sub-chat's agent learns who its parent and siblings are, again when they change. A slash
+    // command must reach the provider alone.
+    const subchatFamily =
+      isLocalDraftThread || messageTextForSend.trimStart().startsWith("/")
+        ? null
+        : pendingSubchatFamily(
+            scopeThreadRef(environmentId, threadIdForSend),
+            messageIdForSend,
+            (title) => m(msg`Sub-chat of ${{ title }}`),
+          );
+    const buildOutgoingMessageContext = (attachmentIds: ReadonlyArray<string>) => {
+      const context = buildMessageContext({
         terminalContexts: composerTerminalContextsSnapshot,
         reviewComments: composerReviewCommentsSnapshot,
         previewAnnotations: composerPreviewAnnotationsSnapshot,
@@ -1212,18 +1224,23 @@ export function useComposerSend(input: ComposerSendInput) {
           attachmentId: attachmentIds[index] ?? attachment.id,
         })),
       });
+      return subchatFamily === null
+        ? context
+        : { version: 1 as const, records: [...(context?.records ?? []), subchatFamily.record] };
+    };
     const outgoingMessageContext = buildOutgoingMessageContext(
       composerAttachmentsSnapshot.map((attachment) => attachment.id),
     );
-    const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
-    const outgoingMessageText = formatOutgoingPrompt({
+    const outgoingPrompt = formatOutgoingPrompt({
       provider: ctxSelectedProvider,
       model: ctxSelectedModel,
       models: ctxSelectedProviderModels,
       effort: ctxSelectedPromptEffort,
       text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
     });
+    const outgoingMessageText =
+      subchatFamily === null ? outgoingPrompt : `${outgoingPrompt}\n\n${subchatFamily.text}`;
     if (
       isCurrentRouteThread() &&
       composerRef.current?.validateProviderInput(outgoingMessageText) === false
@@ -1773,6 +1790,7 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
+        subchatFamily?.markTold();
         if (isSkillReloadCommand(trimmed)) {
           void refreshProviders({
             environmentId,

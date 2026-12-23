@@ -21,7 +21,11 @@ import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-lo
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
-import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
+import {
+  sentThreadMessage,
+  turnItemDetailRevision,
+  type SentThreadMessage,
+} from "@t3tools/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
   homeWidgetIdFromToolItem,
@@ -140,6 +144,13 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly text: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "thread-message";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly sent: SentThreadMessage;
     }
   | {
       readonly id: string;
@@ -811,6 +822,23 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         historyOrdinal: item.ordinal,
         runId: item.runId,
         text: sentMessage,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
+    const threadMessage =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? sentThreadMessage(item)
+        : undefined;
+    if (threadMessage !== undefined) {
+      entries.push({
+        id: item.id,
+        kind: "thread-message",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        sent: threadMessage,
         ...attemptMetadata,
       });
       continue;

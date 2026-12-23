@@ -14,6 +14,7 @@ import * as DateTime from "effect/DateTime";
 import {
   fileReadExcerpt,
   isJsonToolText,
+  sentThreadMessage,
   toolArgumentLanguage,
   toolCallLines,
   turnItemHasDetail,
@@ -554,5 +555,46 @@ describe("compacted item detail fetch predicates", () => {
         childThreadId: ThreadId.make("child-thread"),
       }),
     ).toBe(true);
+  });
+});
+
+describe("sentThreadMessage", () => {
+  const send = (toolName: string, input: unknown, output: unknown) =>
+    sentThreadMessage({ type: "dynamic_tool", toolName, input, output } as Extract<
+      OrchestrationV2TurnItem,
+      { type: "dynamic_tool" }
+    >);
+  const text = (value: unknown) => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
+
+  it("names the message another thread received", () => {
+    const result = { threadId: "parent", messageId: "message-1", status: "running" };
+    expect(
+      send(
+        "mcp__t3-code__t3_thread_send",
+        { threadId: "parent", message: " Done. " },
+        text(result),
+      ),
+    ).toEqual({
+      environmentId: null,
+      threadId: "parent",
+      messageId: "message-1",
+      text: "Done.",
+    });
+    expect(
+      send(
+        "mcp__t3-code__t3_thread_send",
+        { args: { threadId: "parent", environmentId: "remote", message: "Done." } },
+        result,
+      )?.environmentId,
+    ).toBe("remote");
+  });
+
+  it("ignores failed sends and other tools", () => {
+    const failed = { ...text({ threadId: "parent", messageId: "message-1" }), isError: true };
+    expect(send("mcp__t3-code__t3_thread_send", {}, failed)).toBeUndefined();
+    expect(send("mcp__t3-code__t3_thread_send", {}, text({ threadId: "parent" }))).toBeUndefined();
+    expect(
+      send("mcp__t3-code__t3_thread_read", {}, { threadId: "parent", messageId: "message-1" }),
+    ).toBeUndefined();
   });
 });

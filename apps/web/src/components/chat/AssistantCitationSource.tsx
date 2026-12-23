@@ -108,17 +108,25 @@ export interface AssistantCitationTarget extends AssistantCitationRequest {
   onComplete: () => void;
 }
 
+function contentRange(root: HTMLElement): Range {
+  const range = root.ownerDocument.createRange();
+  range.selectNodeContents(root);
+  return range;
+}
+
 function observeAssistantCitationSource(
   {
     root,
     itemKey,
     request,
     list,
+    wholeMessage,
   }: {
     root: HTMLElement;
     itemKey: string;
     request: AssistantCitationTarget;
     list: LegendListRef;
+    wholeMessage: boolean;
   },
   m: M,
 ) {
@@ -178,7 +186,9 @@ function observeAssistantCitationSource(
     const state = list.getState();
     const index = state.indexByKey(itemKey);
     if (index === undefined || !(state.sizeAtIndex(index) > 0)) return;
-    const range = resolveAssistantCitationRange(root, request.citation);
+    const range = wholeMessage
+      ? contentRange(root)
+      : resolveAssistantCitationRange(root, request.citation);
     const rect = (range ?? root).getBoundingClientRect();
     if (rect.height <= 0 || scrollNode.clientHeight <= 0) {
       clear();
@@ -361,6 +371,7 @@ export function AssistantCitationSource({
   itemKey,
   request,
   listRef,
+  wholeMessage = false,
   children,
 }: {
   messageId: MessageId;
@@ -368,6 +379,8 @@ export function AssistantCitationSource({
   itemKey: string;
   request: AssistantCitationTarget | null;
   listRef: RefObject<LegendListRef | null>;
+  /** The link names the message, not a quote from it, so all of it lights up. */
+  wholeMessage?: boolean;
   children: ReactNode;
 }) {
   const m = useMessages();
@@ -377,8 +390,8 @@ export function AssistantCitationSource({
     const root = rootRef.current;
     const list = listRef.current;
     if (!root || !list || !request || request.citation.messageId !== messageId) return;
-    return observeAssistantCitationSource({ root, itemKey, request, list }, m);
-  }, [itemKey, listRef, messageId, request, m]);
+    return observeAssistantCitationSource({ root, itemKey, request, list, wholeMessage }, m);
+  }, [itemKey, listRef, messageId, request, wholeMessage, m]);
 
   return (
     <div

@@ -602,6 +602,41 @@ describe("Working shelf (beta)", () => {
       expect(resolveSidebarDropVerb("active", "working")).toBeNull();
     });
 
+    describe("sub-chats", () => {
+      const child = (key: string, under: string): SidebarListItem => ({
+        kind: "thread",
+        key,
+        section: "active",
+        under,
+      });
+      const tree: readonly SidebarListItem[] = [
+        marker("pinned-header"),
+        marker("pinned-divider"),
+        row("a", "active"),
+        child("a1", "a"),
+        child("a2", "a"),
+        row("b", "active"),
+        child("b1", "b"),
+        row("c", "active"),
+        marker("settled-header"),
+      ];
+
+      it.each([
+        { name: "past a family, from above", drag: "a", over: "b", order: ["b", "a", "c"] },
+        { name: "past a family, from below", drag: "c", over: "b1", order: ["a", "c", "b"] },
+        { name: "above the first family", drag: "c", over: "a", order: ["c", "a", "b"] },
+      ])("moves whole families $name", ({ drag, over, order }) => {
+        expect(resolveSidebarDropTarget(tree, drag, over)).toMatchObject({
+          section: "active",
+          activeOrder: order,
+        });
+      });
+
+      it("does not move a sub-chat away from its family", () => {
+        expect(resolveSidebarDropTarget(tree, "a1", "c")).toBeNull();
+      });
+    });
+
     describe("thread groups", () => {
       const member = (key: string, group: string, hidden = false): SidebarListItem => ({
         kind: "thread",

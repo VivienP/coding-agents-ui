@@ -9127,6 +9127,9 @@
   "de1be67854b45646": "Atalho de teclado inválido.",
   "d8c1d99f74954d77": "Nenhum ambiente selecionado.",
   "68a71b09cb86bb87": "Esta conexão não pode reiniciar o monitor de recursos.",
+  "df08917c2797b97f": "Send a first message here before you open a sub-chat",
+  "fb9337cd05996e64": "Could not create the sub-chat",
+  "f891986cee3cb64d": "The sub-chat was created, but it did not reach this window yet",
   "1a7617a039b685ae": ["Fechar o terminal \"", ["label"], "\"?"],
   "6d38a02add68cecc": "Isso encerra o processo em execução e apaga o histórico dele.",
   "856b41668d12d886": [
@@ -10858,6 +10861,13 @@
   "70821a606b7a7b4f": "Parar todo o workflow",
   "14172f88d51d8511": "Com falha",
   "2a61b633ec5035a5": "Nenhum agente ainda",
+  "4719f8cb001c41c4": "another chat",
+  "8e1bec84b143409c": "Open the message",
+  "eba6fa8d902b27c9": [
+    { "t": "span", "i": 1, "c": "Sent to “" },
+    { "i": 2, "v": "v" },
+    { "t": "span", "i": 3, "c": "”" }
+  ],
   "46a1f59b084a6fbe": "Iniciando",
   "9d5919ee08628e3e": "Executando",
   "e5a415ec6e6134ad": "Na fila",
@@ -11214,6 +11224,7 @@
   "4d7b4ca0905606d4": [["kind"], ", ", ["label"], ", ", ["title"]],
   "f8fb53241aca51c6": [["kind"], ", ", ["label"]],
   "3bc2316a45168232": ["Anotação da pré-visualização, ", ["label"]],
+  "9671dbd12d6b9fba": "The agent can report to the parent chat and to its other sub-chats.",
   "cebc83d08a9ca1ac": "A saída não está mais disponível.",
   "9a96cfddf03ad9f6": "Imagem da saída da ferramenta",
   "518ab3d00c796a64": "Resultado da pesquisa",
@@ -11579,6 +11590,7 @@
   "b9d6cc05ed639b3c": "Este rascunho não aponta mais para um projeto disponível.",
   "6526628c1a28d2a6": "O rascunho mudou enquanto esta mensagem era preparada. Revise e envie novamente.",
   "513b28420718a6d7": "Selecione um branch base antes de enviar no modo Novo worktree.",
+  "c027455f4b9631cb": ["Sub-chat of ", ["title"]],
   "6a9c2e98a1163321": "Tente novamente ou remova os uploads com falha antes de enviar.",
   "95954cda3130bded": "Envie o feedback da aprovação sem anexos nem contexto adicional.",
   "71ee8b6390cd3633": "Envie novamente quando estiver pronto.",
@@ -21658,6 +21670,7 @@
   "5c3e33c17a1c7cf2": "Despertar",
   "f8fec76a8dea38d4": "Rascunho não enviado",
   "b0b811c800c8af57": "Desafixar thread",
+  "8dd99feadaa495d4": ["↳ from ", { "i": 1, "v": "v" }],
   "4851fe12e61ec84b": "Dispensar notificação de despertar",
   "4fca00950ff1db87": "Regenerando título",
   "467c8192b9726ba6": "Reabrir thread",
@@ -21758,6 +21771,10 @@
       "v": "v"
     }
   ],
+  "797f3ecc4b31fc88": ["Show the ", ["hiddenCount"], " sub-chats of ", ["title"]],
+  "54eb34b3ac33b9e5": ["Hide the sub-chats of ", ["title"]],
+  "f2763dbbc15398cf": "Reported to another chat",
+  "887be2c429c43738": "Received from another chat",
   "bd552766bcbbe3b3": "App desktop",
   "d34613bf880c6c24": "Nada para atualizar",
   "9f1635a2f4fa4dad": [

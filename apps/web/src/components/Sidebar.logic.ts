@@ -234,6 +234,8 @@ export type SidebarListItem =
       readonly group?: string;
       /** A member of a collapsed group. It keeps its place in the order and draws no row. */
       readonly hidden?: true;
+      /** The top chat this sub-chat lists under. It moves with that chat and holds no place itself. */
+      readonly under?: string;
     }
   | {
       /** A thread group's heading. Its members follow it. */
@@ -286,6 +288,10 @@ type SidebarDropTarget = {
 
 const inGroup = (item: SidebarListItem | undefined, group: string) =>
   item?.kind === "thread" && item.group === group;
+const isUnder = (item: SidebarListItem | undefined, root: string) =>
+  item?.kind === "thread" && item.under === root;
+const isSubchat = (item: SidebarListItem | undefined) =>
+  item?.kind === "thread" && item.under !== undefined;
 const hiddenIn = (item: SidebarListItem | undefined, group: string) =>
   item?.kind === "thread" && item.group === group && item.hidden === true;
 
@@ -304,9 +310,10 @@ export function resolveSidebarDropTarget(
   const overIndex = items.findIndex((item) => sidebarListItemId(item) === overId);
   const active = items[activeIndex];
   const over = items[overIndex];
-  if (!active || !over || active.kind === "marker") return null;
+  if (!active || !over || active.kind === "marker" || isSubchat(active)) return null;
   let end = activeIndex + 1;
   if (active.kind === "group") while (inGroup(items[end], active.group)) end += 1;
+  else while (isUnder(items[end], active.key)) end += 1;
   const block = items.slice(activeIndex, end);
   const rest = [...items.slice(0, activeIndex), ...items.slice(end)];
   const down = overIndex > activeIndex;
@@ -328,6 +335,8 @@ export function resolveSidebarDropTarget(
     // Below a collapsed group's visible row, the drop lands past the rows it hides.
     while (hiddenIn(rest[at], over.group)) at += 1;
   }
+  // A family is one block: a drop inside another one lands on its far side.
+  while (isSubchat(rest[at])) at += down ? 1 : -1;
   const moved = [...rest.slice(0, at), ...block, ...rest.slice(at)];
   const section = sectionAtSidebarSlot(moved, at);
   if (section === "working" || section === "snoozed") return null;
@@ -350,9 +359,10 @@ export function resolveSidebarDropTarget(
       continue;
     }
     (currentSection === "pinned" ? pinnedRows : activeRows).push(item.key);
-    if (item.kind === "thread")
+    if (item.kind === "group") {
+      if (currentSection === section) listsGroup = true;
+    } else if (item.under === undefined)
       (currentSection === "pinned" ? pinnedOrder : activeOrder).push(item.key);
-    else if (currentSection === section) listsGroup = true;
   }
   const before = moved[at - 1];
   const after = moved[at + block.length];
@@ -395,7 +405,7 @@ export function resolveSidebarDropTarget(
     }
     // In Active, a unit is bounded only by units of its own kind.
     if (section === "active" && loose(item) === (group !== null)) return lead(index + step, step);
-    if (loose(item)) return item.key;
+    if (loose(item)) return (item.kind === "thread" && item.under) || item.key;
     let first = index;
     while (inGroup(moved[first - 1], item.group!)) first -= 1;
     if (item.kind === "group") first += 1;

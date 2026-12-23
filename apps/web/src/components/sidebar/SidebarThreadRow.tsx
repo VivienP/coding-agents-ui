@@ -53,6 +53,7 @@ import {
   CircleDashedIcon,
   CircleDotDashedIcon,
   ClockIcon,
+  CornerDownRightIcon,
   FolderGit2Icon,
   GitBranchIcon,
   PinIcon,
@@ -66,6 +67,7 @@ import {
 import {
   memo,
   Fragment,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -154,6 +156,13 @@ import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { InlineButton } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { resolveHeadingStatus, threadStatusRank } from "./headingStatus";
+import {
+  SubchatConnector,
+  SubchatExchangeArrow,
+  subchatIndent,
+  SubchatToggle,
+} from "./SubchatRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
   SidebarThreadHostPressureIcon,
@@ -338,6 +347,7 @@ function SidebarThreadTooltip({
   branchMismatch,
   terminalStatus,
   terminalProcessCount,
+  parentTitle = null,
 }: {
   thread: SidebarThreadSummary;
   project: ProjectFaviconProject | null;
@@ -356,6 +366,7 @@ function SidebarThreadTooltip({
   } | null;
   terminalStatus: TerminalStatusIndicator | null;
   terminalProcessCount: number;
+  parentTitle?: string | null;
 }) {
   const driverKind = providerEntry?.driverKind ?? null;
   const worktreePath = thread.worktreePath?.trim();
@@ -381,6 +392,14 @@ function SidebarThreadTooltip({
           ) : null
         }
       >
+        {parentTitle ? (
+          <div className="flex min-w-0 items-center gap-2">
+            <CornerDownRightIcon className="size-3 shrink-0 stroke-muted-foreground" />
+            <div className="min-w-0 truncate text-foreground/75" dir={textDirection(parentTitle)}>
+              {parentTitle}
+            </div>
+          </div>
+        ) : null}
         {projectDisplayName ? (
           <div className="flex min-w-0 items-center gap-2">
             {project ? (
@@ -622,6 +641,25 @@ export function sidebarCardHeightRem(input: {
  * would restyle every row.
  */
 export const SIDEBAR_GROUP_DRAG_OFFSET = "--sidebar-group-drag-y";
+/** Moves the rows after a dragged one that belong to it. Returns the rows it moved. */
+export function publishDragOffset(
+  lead: Element | null | undefined,
+  keys: ReadonlySet<string>,
+  offset: number | null,
+): readonly HTMLElement[] {
+  const rows: HTMLElement[] = [];
+  for (
+    let row = lead?.nextElementSibling;
+    row instanceof HTMLElement && keys.has(row.dataset.threadItem ?? "");
+    row = row.nextElementSibling
+  ) {
+    if (offset === null) row.style.removeProperty(SIDEBAR_GROUP_DRAG_OFFSET);
+    else row.style.setProperty(SIDEBAR_GROUP_DRAG_OFFSET, `${offset}px`);
+    rows.push(row);
+  }
+  return rows;
+}
+
 export const SIDEBAR_SORTABLE_DRAG_DISABLED = { draggable: true } as const;
 export const SIDEBAR_SORTABLE_DRAG_ENABLED = { draggable: false } as const;
 
@@ -885,8 +923,25 @@ type SidebarThreadRowProps = {
   variant: "card" | "slim" | "folder" | "folder-multiline" | "outline";
   /** Outline rows: the last row ends the group's connector line. */
   lastInGroup?: boolean | undefined;
-  /** The heading of this row's group is being dragged, and the row moves with it. */
+  /** The heading or top chat above this row is being dragged, and the row moves with it. */
   followsGroupDrag?: boolean | undefined;
+  /** While this top chat is dragged: the keys of the sub-chats that move with it, one per line. */
+  carriedKeys?: string | undefined;
+  /** Levels below the family's top chat. Undefined on a chat with no family. */
+  subchatDepth?: number | undefined;
+  /** See `SubchatRow.rails`. */
+  subchatRails?: string | undefined;
+  subchatCount?: number | undefined;
+  subchatsCollapsed?: boolean | undefined;
+  /** The sub-chats a folded branch hides. The most urgent status among them shows on this row. */
+  foldedSubchats?: readonly SidebarThreadSummary[] | undefined;
+  /** The parent's name, when the parent is not listed above this row. */
+  detachedFrom?: string | null | undefined;
+  /** The parent's name on a row past the last indent. */
+  deepParentTitle?: string | null | undefined;
+  /** A sub-chat in another project than its top chat. */
+  otherProject?: boolean | undefined;
+  onToggleSubchats?: ((threadKey: string) => void) | undefined;
   /** While this row is dragged: whether the drop puts it in a group. Null when it is not dragged. */
   dragInGroup?: boolean | null | undefined;
   /** Outline rows: the open thread is in this group. */
@@ -1123,12 +1178,25 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ? resolveThreadCurrentPullRequestLink(thread.pullRequests)
     : null;
 
-  const { isUnread, status, isWoke, topStatus } = resolveSidebarThreadStatus(
-    thread,
-    lastVisitedAt,
-    props.wokeAt,
-    gt,
+  const ownStatus = resolveSidebarThreadStatus(thread, lastVisitedAt, props.wokeAt, gt);
+  const { isUnread, status, isWoke } = ownStatus;
+  const { foldedSubchats } = props;
+  const visitedAtById = useUiStateStore((state) =>
+    foldedSubchats ? state.threadLastVisitedAtById : null,
   );
+  const foldedStatus =
+    foldedSubchats && visitedAtById ? resolveHeadingStatus(foldedSubchats, visitedAtById) : null;
+  // A folded branch still says what waits inside it.
+  const risenStatus =
+    foldedStatus !== null && foldedStatus.rank < threadStatusRank(status, isUnread)
+      ? foldedStatus
+      : null;
+  const topStatus =
+    risenStatus === null
+      ? ownStatus.topStatus
+      : resolveThreadStatusPresentation(gt, { ...risenStatus, woke: false });
+  const inSubchatTree = (props.subchatDepth ?? 0) > 0 || (props.subchatCount ?? 0) > 0;
+  const nestedLevel = props.subchatRails?.length ?? 0;
   const shouldRecede = shouldRecedeThreadListRow({
     status,
     isUnread,
@@ -1175,6 +1243,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       branchMismatch={branchMismatch}
       terminalStatus={terminalStatus}
       terminalProcessCount={terminalProcessCount}
+      parentTitle={props.deepParentTitle ?? null}
     />
   );
 
@@ -1327,9 +1396,29 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground opacity-100 shadow-lg",
   );
   const sortable = props.sortable;
+  const { carriedKeys } = props;
+  const carriedOffset =
+    carriedKeys !== undefined && sortable?.isDragging ? (sortable.transform?.y ?? 0) : null;
+  const rowItemRef = useRef<HTMLLIElement | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the lifted chat's offset to its sub-chat rows, so they move in the same frame
+  useLayoutEffect(() => {
+    if (carriedKeys === undefined || rowItemRef.current === null) return;
+    const rows = publishDragOffset(
+      rowItemRef.current,
+      new Set(carriedKeys.split("\n")),
+      carriedOffset,
+    );
+    return () => {
+      for (const row of rows) row.style.removeProperty(SIDEBAR_GROUP_DRAG_OFFSET);
+    };
+  }, [carriedKeys, carriedOffset]);
+  const setItemRef = (node: HTMLLIElement | null) => {
+    rowItemRef.current = node;
+    sortable?.setNodeRef(node);
+  };
   const sortableRootProps = sortable
     ? {
-        ref: sortable.setNodeRef,
+        ref: setItemRef,
         style: {
           transform: props.followsGroupDrag
             ? `translate3d(0, var(${SIDEBAR_GROUP_DRAG_OFFSET}, 0px), 0)`
@@ -1645,8 +1734,61 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
   ) : topStatus ? (
-    <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+    inSubchatTree ? (
+      // The tree keeps to icons; the row's accessible name says the status.
+      <span className={cn("inline-flex", topStatus.className)}>
+        <TopStatusIcon icon={topStatus.icon} />
+      </span>
+    ) : (
+      <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+    )
   ) : null;
+  const subchatToggle =
+    (props.subchatCount ?? 0) > 0 && props.onToggleSubchats ? (
+      <SubchatToggle
+        title={thread.title}
+        collapsed={props.subchatsCollapsed === true}
+        hiddenCount={foldedSubchats?.length ?? 0}
+        onToggle={() => props.onToggleSubchats?.(threadKey)}
+      />
+    ) : null;
+  const afterTitle = (
+    <>
+      {props.detachedFrom ? (
+        <span className="max-w-[45%] min-w-0 shrink truncate text-secondary-label text-xs">
+          <T>
+            ↳ from <Var>{props.detachedFrom}</Var>
+          </T>
+        </span>
+      ) : null}
+      {props.otherProject && props.projectDisplayName ? (
+        <span
+          className="max-w-[40%] min-w-0 shrink truncate text-secondary-label text-xs"
+          dir={textDirection(props.projectDisplayName)}
+        >
+          {props.projectDisplayName}
+        </span>
+      ) : null}
+      {foldedSubchats && foldedSubchats.length > 0 ? (
+        <span
+          aria-hidden
+          className="shrink-0 rounded-full bg-sidebar-row-active px-1.5 text-2xs text-secondary-label tabular-nums"
+        >
+          {foldedSubchats.length}
+        </span>
+      ) : null}
+      {inSubchatTree ? (
+        <SubchatExchangeArrow
+          keys={[
+            threadKey,
+            ...(foldedSubchats ?? []).map((child) =>
+              scopedThreadKey(scopeThreadRef(child.environmentId, child.id)),
+            ),
+          ]}
+        />
+      ) : null}
+    </>
+  );
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
       case "projectIcon":
@@ -1729,7 +1871,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "title":
         return (
           <>
+            {subchatToggle}
             {title}
+            {afterTitle}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
                 <T>Regenerating title</T>
@@ -1903,10 +2047,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         data-thread-item={threadKey}
         data-sidebar-section={props.section}
         {...sortableRootProps}
+        style={
+          nestedLevel > 0
+            ? { ...sortableRootProps.style, paddingInlineStart: subchatIndent(nestedLevel) }
+            : sortableRootProps.style
+        }
         {...(fileDropHandlers ?? {})}
         className={cn(
           "list-none",
-          !outline && skipOffscreenClassName,
+          // The tree's lines cross the gap above a row, so there only the surface skips.
+          !outline && nestedLevel === 0 && skipOffscreenClassName,
+          nestedLevel > 0 && "relative",
           sortable?.isDragging && "relative z-20",
           props.followsGroupDrag && "z-20 bg-sidebar",
           // A dragged row sits at the depth the drop gives it.
@@ -1941,6 +2092,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             <span className="absolute start-0 top-0 h-[calc(--spacing(4.5)+1px)] w-full rounded-es border-s border-b border-current" />
           </span>
         ) : null}
+        {nestedLevel > 0 ? <SubchatConnector rails={props.subchatRails ?? ""} /> : null}
         <ThreadHoverCardTrigger
           card={detailsTooltip}
           disabled={isRenaming || snoozeMenuOpen || sortable?.isDragging || props.preview}
@@ -1956,19 +2108,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               data-testid={
                 outline
                   ? "sidebar-row-outline"
-                  : inFolder
-                    ? "sidebar-row-folder"
-                    : "sidebar-row-slim"
+                  : nestedLevel > 0
+                    ? "sidebar-row-subchat"
+                    : inFolder
+                      ? "sidebar-row-folder"
+                      : "sidebar-row-slim"
               }
               aria-busy={isRegeneratingTitle || undefined}
               className={cn(
                 rowSurfaceClassName,
-                outline && skipOffscreenClassName,
+                (outline || nestedLevel > 0) && skipOffscreenClassName,
                 multiline
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                outline ? "ps-3" : nestedLevel > 0 ? "ps-2" : inFolder && "ps-9",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -2001,7 +2155,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {outline ? projectFavicon : null}
             {draftIndicator}
+            {inFolder && !nestedLevel ? null : subchatToggle}
             {title}
+            {afterTitle}
             {outline ? (
               // The title keeps most of the line: a long machine name truncates first.
               <span className="flex max-w-[40%] min-w-0 items-center gap-1.5">
@@ -2063,7 +2219,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       )}
                     >
                       <TopStatusIcon icon={topStatus.icon} />
-                      {outline ? null : topStatus.label}
+                      {outline || inSubchatTree ? null : topStatus.label}
                     </span>
                   ) : outline ? null : (
                     <span className="text-xs">

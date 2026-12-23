@@ -18,6 +18,7 @@ import {
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import * as Equal from "effect/Equal";
 import { shallow } from "zustand/vanilla/shallow";
+import type { SentThreadMessage } from "@t3tools/client-runtime/work-log/item-detail";
 import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
 import {
   IDLE_COMPACTING_LABELS,
@@ -106,7 +107,8 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
     entry.kind === "html-render" ||
     entry.kind === "home-widget" ||
     entry.kind === "mcp-app" ||
-    entry.kind === "sent-message"
+    entry.kind === "sent-message" ||
+    entry.kind === "thread-message"
   ) {
     return entry.runId;
   }
@@ -754,6 +756,12 @@ type MessagesTimelineRowContent =
       text: string;
     }
   | {
+      kind: "thread-message";
+      id: string;
+      createdAt: string;
+      sent: SentThreadMessage;
+    }
+  | {
       kind: "home-widget";
       id: string;
       createdAt: string;
@@ -949,6 +957,7 @@ function deriveSupersededAttemptFolds(
       entry.kind === "home-widget" ||
       entry.kind === "mcp-app" ||
       entry.kind === "sent-message" ||
+      entry.kind === "thread-message" ||
       timelineEntryIsPersistentResourceCard(entry) ||
       liveSubagentEntryIds.has(entry.id) ||
       (entry.kind === "work" && entry.entry.itemType === "system_notice")
@@ -2725,6 +2734,17 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "thread-message") {
+      nextRows.push({
+        kind: "thread-message",
+        id: timelineEntry.id,
+        historyEndOrdinal: timelineEntry.historyOrdinal,
+        createdAt: timelineEntry.createdAt,
+        sent: timelineEntry.sent,
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "mcp-app") {
       nextRows.push({
         kind: "mcp-app",
@@ -3376,6 +3396,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
     case "sent-message": {
       const bs = b as typeof a;
       return a.createdAt === bs.createdAt && a.text === bs.text;
+    }
+
+    case "thread-message": {
+      const bt = b as typeof a;
+      return a.createdAt === bt.createdAt && shallow(a.sent, bt.sent);
     }
 
     case "home-widget": {

@@ -3,7 +3,7 @@ import type {
   OrchestrationV2FileSearchResult,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import { commandItemOutput } from "@t3tools/shared/commandOutput";
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
@@ -31,8 +31,7 @@ export function threadReadTarget(
   if (item?.type !== "dynamic_tool" || resolveT3McpToolId(item.toolName) !== "t3_thread_read") {
     return null;
   }
-  const input = isRecord(item.input) ? item.input : undefined;
-  const args = isRecord(input?.args) ? input.args : input;
+  const args = toolArguments(item);
   const output = compactDynamicToolOutput(item.output, item.toolName);
   const returned = output?.isError ? undefined : output?.thread;
   const id = typeof args?.threadId === "string" ? args.threadId.trim() : "";
@@ -62,6 +61,43 @@ export function threadReadTarget(
         ? (thread?.title ?? null)
         : null,
   };
+}
+
+const THREAD_SEND_TOOLS: ReadonlySet<string | null> = new Set([
+  "t3_thread_send",
+  "t3_thread_send_attachments",
+]);
+
+export interface SentThreadMessage {
+  /** Null means the environment of the thread that sent it. */
+  readonly environmentId: EnvironmentId | null;
+  readonly threadId: ThreadId;
+  readonly messageId: MessageId;
+  readonly text: string;
+}
+
+/** The message a completed tool call put into another thread. */
+export function sentThreadMessage(
+  item: Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }>,
+): SentThreadMessage | undefined {
+  if (!THREAD_SEND_TOOLS.has(resolveT3McpToolId(item.toolName))) return undefined;
+  const output = compactDynamicToolOutput(item.output, item.toolName);
+  if (output === undefined || output.isError || !output.threadId || !output.messageId) {
+    return undefined;
+  }
+  const args = toolArguments(item);
+  const environmentId = typeof args?.environmentId === "string" ? args.environmentId.trim() : "";
+  return {
+    environmentId: environmentId ? EnvironmentId.make(environmentId) : null,
+    threadId: ThreadId.make(output.threadId),
+    messageId: MessageId.make(output.messageId),
+    text: typeof args?.message === "string" ? args.message.trim() : "",
+  };
+}
+
+function toolArguments(item: Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }>) {
+  const input = isRecord(item.input) ? item.input : undefined;
+  return isRecord(input?.args) ? input.args : input;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

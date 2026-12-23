@@ -2916,3 +2916,43 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* An exchange between two chats of a family in the sidebar tree: a gray arrow that fills with
+   blue the way the information goes, shown for SUBCHAT_EXCHANGE_MS (subchatExchanges.ts). */
+@keyframes subchat-exchange {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  7%,
+  88% {
+    opacity: 1;
+  }
+}
+@keyframes subchat-exchange-up {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes subchat-exchange-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.subchat-exchange {
+  animation: subchat-exchange 3s linear both;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .subchat-exchange-fill {
+    animation: subchat-exchange-up 1.6s 350ms ease-in-out both;
+  }
+  .subchat-exchange[data-direction="down"] .subchat-exchange-fill {
+    animation-name: subchat-exchange-down;
+  }
+}

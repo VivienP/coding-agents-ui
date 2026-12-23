@@ -60,6 +60,8 @@ import type { Project } from "../types";
 import Sidebar from "./Sidebar";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
+import { showSubchatExchange } from "./sidebar/subchatExchanges";
+import { readSubchatLinks, saveSubchatLinks } from "./sidebar/subchatLinks";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
 import { SidebarProvider } from "./ui/sidebar";
 
@@ -1581,5 +1583,114 @@ describe("sidebar thread project name", () => {
     await expect
       .element(screen.getByRole("button", { name: "Thread 0, storefront" }))
       .toBeInTheDocument();
+  });
+});
+
+describe("sub-chats", () => {
+  async function renderFamily(stack: DisposableStack) {
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    localStorage.clear();
+    stack.defer(() => localStorage.clear());
+    const web = project("web");
+    const shell = (name: string, minute: number) =>
+      makeThreadFixture({
+        environmentId: web.environmentId,
+        id: ThreadId.make(name),
+        projectId: web.id,
+        title: name,
+        createdAt: `2026-01-01T00:0${minute}:00.000Z`,
+        updatedAt: `2026-01-01T00:0${minute}:00.000Z`,
+      });
+    const threads = ["Release", "Docs", "Tests", "Unit tests", "Other chat"].map(shell);
+    const keyOf = (name: string) =>
+      scopedThreadKey(scopeThreadRef(web.environmentId, ThreadId.make(name)));
+    saveSubchatLinks([
+      [keyOf("Docs"), { parentKey: keyOf("Release"), title: "Release" }],
+      [keyOf("Tests"), { parentKey: keyOf("Release"), title: "Release" }],
+      [keyOf("Unit tests"), { parentKey: keyOf("Tests"), title: "Tests" }],
+    ]);
+    vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:10");
+    vi.mocked(useProjects).mockReturnValue([web]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: null,
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn(),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    const screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.element(screen.getByText("Release").first()).toBeInTheDocument();
+    return { screen, keyOf };
+  }
+  const place = (screen: Awaited<ReturnType<typeof renderFamily>>["screen"], name: string) =>
+    screen.getByText(name, { exact: true }).first().element().getBoundingClientRect();
+
+  it("lists each sub-chat under its parent, one step further in", async () => {
+    using stack = new DisposableStack();
+    const { screen } = await renderFamily(stack);
+    await using _screen = screen;
+    const [release, docs, tests, unit] = ["Release", "Docs", "Tests", "Unit tests"].map((name) =>
+      place(screen, name),
+    );
+    expect(docs!.top).toBeGreaterThan(release!.top);
+    expect(tests!.top).toBeGreaterThan(release!.top);
+    expect(unit!.top).toBeGreaterThan(tests!.top);
+    // Titles share a level's edge, after the chevron where a chat has one.
+    const chevrons = screen.container.querySelectorAll("[data-subchat-toggle]");
+    expect(chevrons).toHaveLength(2);
+    expect(Math.abs(docs!.left - chevrons[1]!.getBoundingClientRect().left)).toBeLessThan(6);
+    expect(unit!.left).toBeGreaterThan(docs!.left);
+    // The family stays together: nothing else lists between its rows.
+    const other = place(screen, "Other chat").top;
+    expect(other < release!.top || other > unit!.top).toBe(true);
+  });
+
+  it("folds a branch and shows how many chats it hides", async () => {
+    using stack = new DisposableStack();
+    const { screen } = await renderFamily(stack);
+    await using _screen = screen;
+    const toggle = () => screen.container.querySelector<HTMLElement>("[data-subchat-toggle]")!;
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    await act(async () => toggle().click());
+    await expect.element(screen.getByText("Docs", { exact: true })).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Unit tests", { exact: true })).not.toBeInTheDocument();
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(screen.container.textContent).toContain("3");
+    await act(async () => toggle().click());
+    await expect.element(screen.getByText("Docs", { exact: true })).toBeInTheDocument();
+  });
+
+  it("shows the arrow of an exchange on the sub-chat's row, then removes it", async () => {
+    using stack = new DisposableStack();
+    const { screen, keyOf } = await renderFamily(stack);
+    await using _screen = screen;
+    const arrows = () => [
+      ...screen.container.querySelectorAll<HTMLElement>("[data-testid=subchat-exchange]"),
+    ];
+    expect(arrows()).toHaveLength(0);
+    await act(async () => showSubchatExchange(keyOf("Docs"), keyOf("Release"), readSubchatLinks()));
+    await vi.waitFor(() => expect(arrows()).toHaveLength(1));
+    expect(arrows()[0]!.dataset.direction).toBe("up");
+    // Icon only.
+    expect(arrows()[0]!.textContent).toBe("");
+    const middle = arrows()[0]!.getBoundingClientRect();
+    expect(Math.abs(middle.top - place(screen, "Docs").top)).toBeLessThan(12);
+    await vi.waitFor(() => expect(arrows()).toHaveLength(0), { timeout: 4_500 });
+    await act(async () => showSubchatExchange(keyOf("Release"), keyOf("Docs"), readSubchatLinks()));
+    await vi.waitFor(() => expect(arrows()[0]?.dataset.direction).toBe("down"));
   });
 });

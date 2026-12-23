@@ -9043,6 +9043,9 @@
   "de1be67854b45646": "Ogiltigt kortkommando.",
   "d8c1d99f74954d77": "Ingen miljö är vald.",
   "68a71b09cb86bb87": "Den här anslutningen kan inte starta om resursövervakaren.",
+  "df08917c2797b97f": "Send a first message here before you open a sub-chat",
+  "fb9337cd05996e64": "Could not create the sub-chat",
+  "f891986cee3cb64d": "The sub-chat was created, but it did not reach this window yet",
   "1a7617a039b685ae": ["Stäng terminalen ”", ["label"], "”?"],
   "6d38a02add68cecc": "Det här stoppar den körande processen och rensar dess historik.",
   "856b41668d12d886": [
@@ -10783,6 +10786,13 @@
   "70821a606b7a7b4f": "Stoppa hela arbetsflödet",
   "14172f88d51d8511": "Misslyckad",
   "2a61b633ec5035a5": "Inga agenter än",
+  "4719f8cb001c41c4": "another chat",
+  "8e1bec84b143409c": "Open the message",
+  "eba6fa8d902b27c9": [
+    { "t": "span", "i": 1, "c": "Sent to “" },
+    { "i": 2, "v": "v" },
+    { "t": "span", "i": 3, "c": "”" }
+  ],
   "46a1f59b084a6fbe": "Startar",
   "9d5919ee08628e3e": "Körs",
   "e5a415ec6e6134ad": "I kö",
@@ -11139,6 +11149,7 @@
   "4d7b4ca0905606d4": [["kind"], ", ", ["label"], ", ", ["title"]],
   "f8fb53241aca51c6": [["kind"], ", ", ["label"]],
   "3bc2316a45168232": ["Anteckning i förhandsvisning, ", ["label"]],
+  "9671dbd12d6b9fba": "The agent can report to the parent chat and to its other sub-chats.",
   "cebc83d08a9ca1ac": "Utdata är inte längre tillgängliga.",
   "9a96cfddf03ad9f6": "Bild från verktygsutdata",
   "518ab3d00c796a64": "Sökresultat",
@@ -11503,6 +11514,7 @@
   "b9d6cc05ed639b3c": "Det här utkastet pekar inte längre på ett tillgängligt projekt.",
   "6526628c1a28d2a6": "Utkastet ändrades medan meddelandet förbereddes. Granska det och skicka igen.",
   "513b28420718a6d7": "Välj en basgren innan du skickar i läget Ny worktree.",
+  "c027455f4b9631cb": ["Sub-chat of ", ["title"]],
   "6a9c2e98a1163321": "Försök igen eller ta bort misslyckade uppladdningar innan du skickar.",
   "95954cda3130bded": "Skicka feedback om godkännandet utan bilagor eller tillagd kontext.",
   "71ee8b6390cd3633": "Skicka igen när det är redo.",
@@ -21521,6 +21533,7 @@
   "5c3e33c17a1c7cf2": "Väck",
   "f8fec76a8dea38d4": "Ej skickat utkast",
   "b0b811c800c8af57": "Lossa tråd",
+  "8dd99feadaa495d4": ["↳ from ", { "i": 1, "v": "v" }],
   "4851fe12e61ec84b": "Stäng aviseringen Väckt",
   "4fca00950ff1db87": "Genererar om titeln",
   "467c8192b9726ba6": "Markera tråden som ej klar",
@@ -21621,6 +21634,10 @@
       "v": "v"
     }
   ],
+  "797f3ecc4b31fc88": ["Show the ", ["hiddenCount"], " sub-chats of ", ["title"]],
+  "54eb34b3ac33b9e5": ["Hide the sub-chats of ", ["title"]],
+  "f2763dbbc15398cf": "Reported to another chat",
+  "887be2c429c43738": "Received from another chat",
   "bd552766bcbbe3b3": "Skrivbordsapp",
   "d34613bf880c6c24": "Inget att uppdatera",
   "9f1635a2f4fa4dad": [

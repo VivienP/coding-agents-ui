@@ -1287,6 +1287,30 @@ describe("HTML renders in the timeline", () => {
     expect(turn(send("running")).some((entry) => entry.kind === "sent-message")).toBe(false);
   });
 
+  it("keeps a message sent to another thread on its own line through the turn fold", () => {
+    const send = (
+      status: OrchestrationV2TurnItem["status"],
+      output?: unknown,
+    ): OrchestrationV2TurnItem => ({
+      ...base("render", 2),
+      status,
+      type: "dynamic_tool",
+      toolName: "mcp__t3-code__t3_thread_send",
+      input: { threadId: "parent", message: "Done." },
+      ...(output === undefined ? {} : { output }),
+    });
+    const entries = turn(send("completed", { threadId: "parent", messageId: "message-1" }));
+    expect(entries.find((entry) => entry.kind === "thread-message")).toMatchObject({
+      id: "render",
+      runId,
+      sent: { threadId: "parent", messageId: "message-1", text: "Done." },
+    });
+    expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "thread-message", "message"]);
+    // A send that failed stays an ordinary tool call, with its error.
+    const failed = turn(send("completed", { isError: true, content: [] }));
+    expect(failed.some((entry) => entry.kind === "thread-message")).toBe(false);
+  });
+
   it("hosts a captured MCP app after its tool row, from any provider's tool", () => {
     const mcpApp = {
       attachmentId: "render-thread-app-html",

@@ -34,7 +34,12 @@ import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popov
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { isFileQuoteReviewComment } from "@t3tools/shared/reviewCommentFormat";
-import { MessageCircleIcon, MousePointerClickIcon, PaintbrushIcon } from "lucide-react";
+import {
+  CornerDownRightIcon,
+  MessageCircleIcon,
+  MousePointerClickIcon,
+  PaintbrushIcon,
+} from "lucide-react";
 import type { ComposerContextId, KnownComposerContextRecord } from "@t3tools/contracts";
 import { buildExpandedImagePreview } from "./ExpandedImagePreview";
 import { WorkspaceEntryIcon, WorkspaceEntryTooltip } from "./WorkspaceEntryIcon";
@@ -45,8 +50,10 @@ import {
   ImageChipButton,
   PULL_REQUEST_CHIP_KINDS,
   PullRequestChip,
+  ContextChipShell,
   UnresolvedChip,
 } from "../contextChipParts";
+import { SUBCHAT_CONTEXT_KIND } from "../sidebar/subchatContext";
 import {
   isPullRequestSummaryContext,
   previewAnnotationTargetText,
@@ -638,6 +645,17 @@ export function UserMessageContextReferenceChip(props: {
     contextId: props.reference.contextId as ComposerContextId,
     label: props.reference.label,
   });
+  if (props.reference.kind === SUBCHAT_CONTEXT_KIND) {
+    return (
+      <ContextChipShell
+        kind="thread"
+        icon={<CornerDownRightIcon />}
+        label={props.reference.label}
+        data-markdown-copy={copyMarkdown}
+        tooltip={m(msg("The agent can report to the parent chat and to its other sub-chats."))}
+      />
+    );
+  }
   return userMessageContextPresentationRegistry.render(props.reference.kind, props.record, {
     reference: props.reference,
     annotationImage: props.annotationImage,

@@ -9,11 +9,6 @@ import {
   hasQueuedTurnStart,
   QUEUED_TURN_START_GRACE_MS,
 } from "@t3tools/client-runtime/state/thread-settled";
-import {
-  hasUnseenCompletion,
-  resolveThreadListRowStatus,
-  type ThreadListStatus,
-} from "@t3tools/client-runtime/state/thread-status";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -46,12 +41,11 @@ import { ThreadGroupIcon } from "../ProjectFavicon";
 import { projectIconTintClassName } from "../../projectIconColors";
 import {
   animateSidebarLayoutChanges,
-  resolveThreadLastVisitedAt,
   type SidebarSection,
   type ThreadGroupDestination,
 } from "../Sidebar.logic";
 import {
-  SIDEBAR_GROUP_DRAG_OFFSET,
+  publishDragOffset,
   SIDEBAR_SORTABLE_DRAG_DISABLED,
   SIDEBAR_SORTABLE_DRAG_ENABLED,
   SnoozeWakeLabel,
@@ -60,6 +54,7 @@ import {
 } from "./SidebarThreadRow";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { resolveHeadingStatus } from "./headingStatus";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import {
   Menu,
@@ -84,43 +79,6 @@ interface Outline {
   readonly active: boolean;
   readonly collapsed: boolean;
   readonly sharedWakeAt: string | null;
-}
-
-// Lower is more urgent. A status left out, like offline, leaves the heading its count.
-const HEADING_STATUS_RANK: Partial<Record<ThreadListStatus, number>> = {
-  input: 0,
-  approval: 1,
-  request: 2,
-  limited: 2,
-  failed: 3,
-  preparing: 4,
-  working: 4,
-  waiting: 5,
-};
-const UNREAD_DONE_RANK = 6;
-
-/** The status of the member whose row status is most urgent, or null when none has one. */
-function resolveHeadingStatus(
-  members: readonly Thread[],
-  localLastVisitedAtById: Readonly<Record<string, string>>,
-) {
-  let best: { status: ThreadListStatus; unread: boolean; goal: boolean; rank: number } | null =
-    null;
-  for (const thread of members) {
-    const lastVisitedAt = resolveThreadLastVisitedAt(
-      thread.lastVisitedAt,
-      localLastVisitedAtById[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))],
-    );
-    const row = { ...thread, lastVisitedAt };
-    const status = resolveThreadListRowStatus(row);
-    const unread = status === "ready" && hasUnseenCompletion(row);
-    const rank =
-      status === "ready" ? (unread ? UNREAD_DONE_RANK : undefined) : HEADING_STATUS_RANK[status];
-    if (rank !== undefined && (best === null || rank < best.rank)) {
-      best = { status, unread, goal: thread.goal?.status === "active", rank };
-    }
-  }
-  return best;
 }
 
 /** The group of a heading's row id. Undefined for a thread row. */
@@ -335,14 +293,7 @@ export function SidebarThreadGroup(props: {
     const keys = new Set(
       members.map((t) => scopedThreadKey(scopeThreadRef(t.environmentId, t.id))),
     );
-    for (
-      let row = node.current?.nextElementSibling;
-      row instanceof HTMLElement && keys.has(row.dataset.threadItem ?? "");
-      row = row.nextElementSibling
-    ) {
-      if (offset === null) row.style.removeProperty(SIDEBAR_GROUP_DRAG_OFFSET);
-      else row.style.setProperty(SIDEBAR_GROUP_DRAG_OFFSET, `${offset}px`);
-    }
+    publishDragOffset(node.current, keys, offset);
   }, [members, node, offset]);
   return (
     <li

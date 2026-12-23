@@ -43,6 +43,7 @@ import { MessagesTimeline } from "./MessagesTimeline";
 import { TimelineMinimap } from "./TimelineMinimap";
 import { OwnerWindowContext } from "../../lib/ownerWindow";
 import { PortalContainerContext } from "../ui/portal-container";
+import { assistantCitationFromLocation } from "../../lib/assistantCitationNavigation";
 import { ScrollToEndButton } from "./TimelineOverlays";
 import { useTimelineFollow } from "./useTimelineFollow";
 import { resolveTimelineIsAtEnd } from "./MessagesTimeline.logic";
@@ -1684,6 +1685,58 @@ describe("MessagesTimeline agent messages", () => {
     expect(
       range.startContainer.parentElement?.closest("[data-thread-find-highlights]"),
     ).not.toBeNull();
+  });
+});
+
+describe("MessagesTimeline messages to other threads", () => {
+  const sent: Entry = {
+    id: "send-1",
+    kind: "thread-message",
+    createdAt: CREATED_AT,
+    runId: null,
+    sent: {
+      environmentId: null,
+      threadId: SENDER_THREAD_ID,
+      messageId: MessageId.make("received-1"),
+      text: AGENT_MESSAGE,
+    },
+  };
+
+  it("shows one line that opens the received message", async () => {
+    setup();
+    await using screen = await renderTimeline([message("Review it"), sent], {
+      routeThreadKey: `${ENVIRONMENT_ID}:thread-reviewer`,
+    });
+    const row = screen.container.querySelector<HTMLElement>("[data-testid=thread-message]")!;
+    expect(row.textContent).toContain("Sent to “another chat”");
+    expect(row.textContent).not.toContain("Review finished");
+    await act(async () => row.querySelector("a")!.click());
+    const { location } = screen.router!.state;
+    expect(location.pathname).toBe(`/${ENVIRONMENT_ID}/${SENDER_THREAD_ID}`);
+    expect(assistantCitationFromLocation(location.href)).toMatchObject({
+      environmentId: ENVIRONMENT_ID,
+      threadId: SENDER_THREAD_ID,
+      messageId: "received-1",
+    });
+  });
+
+  it("unfolds and lights up the message the link leads to", async () => {
+    setup();
+    await using screen = await renderTimeline(
+      [
+        message("A question", {}, "question"),
+        message(AGENT_MESSAGE, { createdBy: "agent", senderThreadId: SENDER_THREAD_ID }, "cited"),
+      ],
+      { citationRequest: CITATION_REQUEST, citationHistory: { _tag: "found" } },
+    );
+    await vi.waitFor(() => {
+      const cited = document.querySelector("[data-citation-highlighted]");
+      expect(cited?.textContent).toContain("drops the index");
+      expect(screen.button(/^Agent/).getAttribute("aria-expanded")).toBe("true");
+    });
+    // The reader can fold it again while the link is still in the address.
+    await click(screen.button(/^Agent/));
+    expect(screen.button(/^Agent/).getAttribute("aria-expanded")).toBe("false");
   });
 });
 

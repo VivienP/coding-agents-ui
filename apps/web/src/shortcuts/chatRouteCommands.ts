@@ -21,6 +21,7 @@ import {
 import { createScratchProjectActions } from "../hooks/useScratchProject";
 import { getClientSettings } from "../hooks/useSettings";
 import { startNewThreadFromContext } from "../lib/chatThreadActions";
+import { isSubchatShortcut, startSubchat } from "../lib/startSubchat";
 import {
   pickableProjectGroups,
   selectProjectGroupingSettings,
@@ -142,7 +143,12 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       if (environmentId && canOperatePreview(environmentId)) dispatchPreviewAction(action);
     };
 
-  return registerCommands(
+  const onChatRoute = () =>
+    router.state.matches.some((match) => match.routeId === CHAT_ROUTE_ID) &&
+    !router.state.matches.some((match) => isAppModalPage(match.pathname)) &&
+    !isCommandPaletteOpen();
+
+  const removeCommands = registerCommands(
     {
       "chat.newLocal": startNewLocal,
       "chat.newWithoutProject": (event) => {
@@ -228,10 +234,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       },
     },
     {
-      when: () =>
-        router.state.matches.some((match) => match.routeId === CHAT_ROUTE_ID) &&
-        !router.state.matches.some((match) => isAppModalPage(match.pathname)) &&
-        !isCommandPaletteOpen(),
+      when: onChatRoute,
       context: () => {
         const threadRef = readRouteThreadRef();
         return {
@@ -255,4 +258,21 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       },
     },
   );
+  // Ahead of focused widgets: the terminal takes Ctrl+Shift keys for itself.
+  const removeSubchatShortcut = registerCommands(
+    {},
+    {
+      capture: true,
+      when: onChatRoute,
+      onKeyDown: (event) => {
+        if (!isSubchatShortcut(event)) return false;
+        claim(event);
+        void startSubchat(router, readRouteThreadRef(), m);
+      },
+    },
+  );
+  return () => {
+    removeSubchatShortcut();
+    removeCommands();
+  };
 }

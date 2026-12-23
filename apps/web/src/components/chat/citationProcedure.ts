@@ -97,6 +97,12 @@ export async function loadCitedHistory(input: {
   }
 }
 
+/** Another thread's agent wrote this message, so links lead to it as they do to a response. */
+const sentByAgent = (message: {
+  readonly senderThreadId?: unknown;
+  readonly linkedSender?: unknown;
+}) => message.senderThreadId !== undefined || message.linkedSender !== undefined;
+
 /** Where the citation stands for the rows the timeline currently shows. */
 export function resolveCitationPhase(input: {
   readonly history: CitedHistory;
@@ -113,7 +119,13 @@ export function resolveCitationPhase(input: {
   );
   // The history store can hold the message a render before the entries do.
   if (!source) return { _tag: "loading" };
-  if (source.kind === "message" && source.message.role !== "assistant") return { _tag: "failed" };
+  if (
+    source.kind === "message" &&
+    source.message.role !== "assistant" &&
+    !sentByAgent(source.message)
+  ) {
+    return { _tag: "failed" };
+  }
   const row = input.rows.find(
     (candidate) =>
       (candidate.kind === "message" && candidate.message.id === input.messageId) ||
@@ -163,7 +175,12 @@ export function citedThreadSnapshot(input: {
     (row) => row.item.deferredWork?.deferredTurn === true,
   ).length;
   return {
-    message: item === undefined ? null : item.type === "user_message" ? "other" : "assistant",
+    message:
+      item === undefined
+        ? null
+        : item.type === "user_message" && !sentByAgent(item)
+          ? "other"
+          : "assistant",
     // A message the thread lacks can also sit in a gap a jump left or inside a deferred turn fold.
     hasMoreHistory:
       input.history.hasMoreHistory ||

@@ -207,6 +207,12 @@ export function createSidebarSortingStrategy(input: {
         if (item.kind !== "thread" || item.group !== active.group) break;
         block.push(item);
       }
+    } else if (target.section !== "settled") {
+      // A chat drags its sub-chats with it, but settles alone.
+      for (const item of items.slice(activeIndex + 1)) {
+        if (item.kind !== "thread" || item.under !== active.key) break;
+        block.push(item);
+      }
     }
     const groups: Record<SidebarSection, Row[]> = {
       pinned: [],
@@ -228,7 +234,7 @@ export function createSidebarSortingStrategy(input: {
       }
       if (item.kind === "thread" && item.hidden) continue;
       // Rows under a group heading have their own height.
-      if (item.kind === "thread" && item.group === undefined) {
+      if (item.kind === "thread" && item.group === undefined && item.under === undefined) {
         if (item.section === "pinned" || item.section === "active" || item.section === "working")
           cardHeight ??= rects[index]?.height;
         else slimHeight ??= rects[index]?.height;
@@ -283,7 +289,8 @@ export function createSidebarSortingStrategy(input: {
       visible.push(routeKey);
     }
     // The settled order names threads only, so a shelf with group headings keeps its rows as listed.
-    if (!groups.settled.some((item) => item.kind === "group")) {
+    // One with sub-chats does too, since they list out of settled order.
+    if (!groups.settled.some((item) => item.kind === "group" || item.under !== undefined)) {
       groups.settled = visible.map((key) => ({ kind: "thread", key, section: "settled" }));
     }
     const projected: SidebarListItem[] = [];

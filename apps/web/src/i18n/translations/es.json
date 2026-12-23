@@ -9089,6 +9089,9 @@
   "de1be67854b45646": "Atajo de teclado no válido.",
   "d8c1d99f74954d77": "No hay ningún entorno seleccionado.",
   "68a71b09cb86bb87": "Esta conexión no puede reiniciar el monitor de recursos.",
+  "df08917c2797b97f": "Send a first message here before you open a sub-chat",
+  "fb9337cd05996e64": "Could not create the sub-chat",
+  "f891986cee3cb64d": "The sub-chat was created, but it did not reach this window yet",
   "1a7617a039b685ae": ["¿Cerrar la terminal \"", ["label"], "\"?"],
   "6d38a02add68cecc": "Esto detiene el proceso en ejecución y borra su historial.",
   "856b41668d12d886": [
@@ -10818,6 +10821,13 @@
   "70821a606b7a7b4f": "Detener todo el flujo de trabajo",
   "14172f88d51d8511": "Falló",
   "2a61b633ec5035a5": "Aún no hay agentes",
+  "4719f8cb001c41c4": "another chat",
+  "8e1bec84b143409c": "Open the message",
+  "eba6fa8d902b27c9": [
+    { "t": "span", "i": 1, "c": "Sent to “" },
+    { "i": 2, "v": "v" },
+    { "t": "span", "i": 3, "c": "”" }
+  ],
   "46a1f59b084a6fbe": "Iniciando",
   "9d5919ee08628e3e": "En ejecución",
   "e5a415ec6e6134ad": "En cola",
@@ -11174,6 +11184,7 @@
   "4d7b4ca0905606d4": [["kind"], ", ", ["label"], ", ", ["title"]],
   "f8fb53241aca51c6": [["kind"], ", ", ["label"]],
   "3bc2316a45168232": ["Anotación de la vista previa, ", ["label"]],
+  "9671dbd12d6b9fba": "The agent can report to the parent chat and to its other sub-chats.",
   "cebc83d08a9ca1ac": "La salida ya no está disponible.",
   "9a96cfddf03ad9f6": "Imagen de salida de la herramienta",
   "518ab3d00c796a64": "Resultado de búsqueda",
@@ -11543,6 +11554,7 @@
   "b9d6cc05ed639b3c": "Este borrador ya no apunta a un proyecto disponible.",
   "6526628c1a28d2a6": "El borrador cambió mientras se preparaba este mensaje. Revísalo y vuelve a enviarlo.",
   "513b28420718a6d7": "Selecciona una rama base antes de enviar en el modo Nuevo worktree.",
+  "c027455f4b9631cb": ["Sub-chat of ", ["title"]],
   "6a9c2e98a1163321": "Reintenta o quita las subidas fallidas antes de enviar.",
   "95954cda3130bded": "Envía los comentarios de aprobación sin adjuntos ni contexto añadido.",
   "71ee8b6390cd3633": "Vuelve a enviar cuando esté listo.",
@@ -21629,6 +21641,7 @@
   "5c3e33c17a1c7cf2": "Reactivar",
   "f8fec76a8dea38d4": "Borrador sin enviar",
   "b0b811c800c8af57": "Desfijar hilo",
+  "8dd99feadaa495d4": ["↳ from ", { "i": 1, "v": "v" }],
   "4851fe12e61ec84b": "Descartar notificación de reactivación",
   "4fca00950ff1db87": "Regenerando título",
   "467c8192b9726ba6": "Quitar hilo de resueltos",
@@ -21729,6 +21742,10 @@
       "v": "v"
     }
   ],
+  "797f3ecc4b31fc88": ["Show the ", ["hiddenCount"], " sub-chats of ", ["title"]],
+  "54eb34b3ac33b9e5": ["Hide the sub-chats of ", ["title"]],
+  "f2763dbbc15398cf": "Reported to another chat",
+  "887be2c429c43738": "Received from another chat",
   "bd552766bcbbe3b3": "App de escritorio",
   "d34613bf880c6c24": "Nada que actualizar",
   "9f1635a2f4fa4dad": [

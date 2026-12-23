@@ -109,6 +109,8 @@ export function installSidebarTree(root: HTMLElement) {
     const index = rows.indexOf(row);
     if (index < 0) return;
     let target: HTMLElement | undefined;
+    // A chat with sub-chats opens on click, so its own chevron folds the branch.
+    const branch = row.querySelector<HTMLElement>("[data-subchat-toggle]");
     switch (event.key) {
       case "ArrowDown":
         target = rows[Math.min(index + 1, rows.length - 1)];
@@ -124,6 +126,7 @@ export function installSidebarTree(root: HTMLElement) {
         break;
       case "ArrowRight":
         if (row.getAttribute("aria-expanded") === "false") row.click();
+        else if (branch?.getAttribute("aria-expanded") === "false") branch.click();
         else
           target = rows.find(
             (candidate) => candidate.dataset.sidebarParent === row.dataset.sidebarRow,
@@ -131,6 +134,7 @@ export function installSidebarTree(root: HTMLElement) {
         break;
       case "ArrowLeft":
         if (row.getAttribute("aria-expanded") === "true") row.click();
+        else if (branch?.getAttribute("aria-expanded") === "true") branch.click();
         else
           target = rows.find(
             (candidate) => candidate.dataset.sidebarRow === row.dataset.sidebarParent,

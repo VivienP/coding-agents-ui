@@ -104,7 +104,19 @@ export function useThreadReadTarget(
   sourceEnvironmentId: EnvironmentId,
   canNavigate: boolean,
 ) {
-  const target = threadReadTarget(entry.structuredPayload, sourceEnvironmentId);
+  return useThreadLinkTarget(
+    threadReadTarget(entry.structuredPayload, sourceEnvironmentId),
+    sourceEnvironmentId,
+    canNavigate,
+  );
+}
+
+/** A thread a tool call names, with its current title and how this client can reach it. */
+export function useThreadLinkTarget(
+  target: ReturnType<typeof threadReadTarget>,
+  sourceEnvironmentId: EnvironmentId,
+  canNavigate: boolean,
+) {
   const ref = target?.ref ?? null;
   const remote = ref !== null && ref.environmentId !== sourceEnvironmentId;
   const connectionPhase = useAtomValue(
@@ -202,42 +214,7 @@ export function ThreadReadLabel({
   label: NonNullable<ReturnType<typeof threadReadLabel>>;
   linked: boolean;
 }) {
-  const links = useLinkedEnvironments(
-    linked && label.checkLinkedRoute ? label.sourceEnvironmentId : null,
-    linked && label.checkLinkedRoute ? label.environmentId : undefined,
-  );
-  const dir = textDirection(label.title);
-  const linkProps = {
-    className:
-      "min-w-0 truncate rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring",
-    onClick: stopRowToggle,
-    onKeyDown: stopRowToggle,
-    dir,
-    children: label.title,
-  };
-  const title = !linked ? (
-    // Not `truncate`: the live row's `background-clip: text` shine paints a right-to-left
-    // scroll container's text at the wrong offset, so this clips without scrolling.
-    <span className="min-w-0 overflow-clip text-ellipsis whitespace-nowrap" dir={dir}>
-      {label.title}
-    </span>
-  ) : label.useLinkedRoute || links.has(label.environmentId) ? (
-    <Link
-      {...linkProps}
-      to="/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId"
-      params={{
-        viaEnvironmentId: label.sourceEnvironmentId,
-        linkedEnvironmentId: label.environmentId,
-        linkedThreadId: label.threadId,
-      }}
-    />
-  ) : (
-    <Link
-      {...linkProps}
-      to="/$environmentId/$threadId"
-      params={{ environmentId: label.environmentId, threadId: label.threadId }}
-    />
-  );
+  const title = <ThreadTitleLink label={label} linked={linked} />;
   return (
     <span className="flex min-w-0">
       {label.status === "completed" ? (
@@ -272,6 +249,51 @@ export function ThreadReadLabel({
         </T>
       )}
     </span>
+  );
+}
+
+export function ThreadTitleLink({
+  label,
+  linked,
+}: {
+  label: NonNullable<ReturnType<typeof useThreadLinkTarget>>;
+  linked: boolean;
+}) {
+  const links = useLinkedEnvironments(
+    linked && label.checkLinkedRoute ? label.sourceEnvironmentId : null,
+    linked && label.checkLinkedRoute ? label.environmentId : undefined,
+  );
+  const dir = textDirection(label.title);
+  const linkProps = {
+    className:
+      "min-w-0 truncate rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring",
+    onClick: stopRowToggle,
+    onKeyDown: stopRowToggle,
+    dir,
+    children: label.title,
+  };
+  return !linked ? (
+    // Not `truncate`: the live row's `background-clip: text` shine paints a right-to-left
+    // scroll container's text at the wrong offset, so this clips without scrolling.
+    <span className="min-w-0 overflow-clip text-ellipsis whitespace-nowrap" dir={dir}>
+      {label.title}
+    </span>
+  ) : label.useLinkedRoute || links.has(label.environmentId) ? (
+    <Link
+      {...linkProps}
+      to="/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId"
+      params={{
+        viaEnvironmentId: label.sourceEnvironmentId,
+        linkedEnvironmentId: label.environmentId,
+        linkedThreadId: label.threadId,
+      }}
+    />
+  ) : (
+    <Link
+      {...linkProps}
+      to="/$environmentId/$threadId"
+      params={{ environmentId: label.environmentId, threadId: label.threadId }}
+    />
   );
 }
 
