@@ -4,6 +4,10 @@ A custom interface for running coding agents such as Claude Code and Codex. It i
 
 > **Unofficial.** This project is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. For the official app, go to [t3.codes](https://t3.codes) or [pingdotgg/t3code](https://github.com/pingdotgg/t3code).
 
+![The interface with the Vivien theme. The sidebar shows a chat with three sub-chats and a color for each project. The conversation shows a blue line for a message sent to a sub-chat.](./docs/images/screenshot.png)
+
+_The interface with the Vivien theme. The projects and chats are made up for the picture._
+
 It only changes the interface. You keep the official desktop app, load this build into it, and can switch back at any time.
 
 ## What is different
