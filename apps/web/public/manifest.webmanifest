@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Vivien UI (unofficial)",
-  "short_name": "Vivien UI",
+  "name": "Coding Agents UI (unofficial)",
+  "short_name": "Coding Agents UI",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

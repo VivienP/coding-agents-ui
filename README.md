@@ -1,6 +1,6 @@
 # Coding Agents UI
 
-A custom interface for running coding agents such as Claude Code and Codex. It is an unofficial, personal version of the **T3 Code 0.1.17** interface, and shows up as "Vivien UI" in the app.
+A custom interface for running coding agents such as Claude Code and Codex. It is an unofficial, personal version of the **T3 Code 0.1.17** interface.
 
 > **Unofficial.** This project is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. For the official app, go to [t3.codes](https://t3.codes) or [pingdotgg/t3code](https://github.com/pingdotgg/t3code).
 
