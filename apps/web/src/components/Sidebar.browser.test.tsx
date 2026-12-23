@@ -28,7 +28,8 @@ import {
 } from "@t3tools/contracts";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
-import { AsyncResult } from "effect/reactivity";
+import { RegistryContext } from "@effect/atom-react";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { useState } from "react";
@@ -50,6 +51,7 @@ import {
   useServerConfigs,
 } from "../state/entities";
 import { projectFaviconUrlAtom } from "../state/assets";
+import { environmentProjects } from "../state/projects";
 import { useEnvironmentIdentities } from "../state/environments";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
@@ -1692,5 +1694,96 @@ describe("sub-chats", () => {
     await vi.waitFor(() => expect(arrows()).toHaveLength(0), { timeout: 4_500 });
     await act(async () => showSubchatExchange(keyOf("Release"), keyOf("Docs"), readSubchatLinks()));
     await vi.waitFor(() => expect(arrows()[0]?.dataset.direction).toBe("down"));
+  });
+});
+
+describe("project colors", () => {
+  /** The computed `oklch()` color as a point where distance is perceived difference. */
+  function perceived(color: string) {
+    const [lightness, chroma, hue] = color.match(/[\d.]+/g)!.map(Number) as [
+      number,
+      number,
+      number,
+    ];
+    const angle = (hue * Math.PI) / 180;
+    return [lightness, chroma * Math.cos(angle), chroma * Math.sin(angle)] as const;
+  }
+  function difference(left: string, right: string) {
+    const other = perceived(right);
+    return Math.hypot(...perceived(left).map((value, index) => value - other[index]!));
+  }
+
+  it.each(["dark", "light"])("tells projects apart by their tile in %s mode", async (mode) => {
+    using stack = new DisposableStack();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    const wasDark = document.documentElement.classList.contains("dark");
+    document.documentElement.classList.toggle("dark", mode === "dark");
+    stack.defer(() => document.documentElement.classList.toggle("dark", wasDark));
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    localStorage.clear();
+    stack.defer(() => localStorage.clear());
+    const projects = ["atlas", "comet", "harbor", "comet-website"].map(project);
+    const threads = projects.flatMap(({ id, environmentId }) =>
+      [1, 2].map((number) =>
+        makeThreadFixture({
+          environmentId,
+          id: ThreadId.make(`${id}-${number}`),
+          projectId: id,
+          title: `${id} ${number}`,
+          createdAt: `2026-01-01T00:0${number}:00.000Z`,
+          updatedAt: `2026-01-01T00:0${number}:00.000Z`,
+        }),
+      ),
+    );
+    vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:10");
+    vi.mocked(useProjects).mockReturnValue(projects);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: null,
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn(),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    const registry = AtomRegistry.make({
+      initialValues: [Atom.initialValue(environmentProjects.projectsAtom, projects)],
+    });
+    stack.defer(() => registry.dispose());
+    // An unmounted atom loses its initial value.
+    registry.mount(environmentProjects.projectsAtom);
+    await using screen = await render(
+      <RegistryContext value={registry}>
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>
+      </RegistryContext>,
+    );
+    const tileColor = (thread: (typeof threads)[number]) => {
+      const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+      const tile = screen.container.querySelector(
+        `[data-thread-item="${key}"] [data-slot=project-monogram] svg`,
+      );
+      return tile ? getComputedStyle(tile).color : "missing";
+    };
+    await vi.waitFor(() => expect(threads.map(tileColor)).not.toContain("missing"));
+    const colors = projects.map(({ id }) => {
+      const [first, second] = threads.filter((thread) => thread.projectId === id).map(tileColor);
+      expect(second).toBe(first);
+      return first!;
+    });
+    // Violet and fuchsia, which look alike at this size, are 0.12 apart.
+    colors.forEach((color, index) => {
+      for (const other of colors.slice(index + 1)) {
+        expect(difference(color, other)).toBeGreaterThan(0.17);
+      }
+    });
   });
 });

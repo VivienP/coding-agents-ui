@@ -5,6 +5,7 @@ import { createProjectEnvironmentAtoms } from "@t3tools/client-runtime/state/pro
 import { createEnvironmentRpcQueryAtomFamily } from "@t3tools/client-runtime/state/runtime";
 import {
   buildProjectGroups,
+  derivePhysicalProjectKey,
   memberIconFallbacks,
   type ProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
@@ -16,6 +17,7 @@ import { environmentShell, environmentSnapshotAtom, expectsPrimaryEnvironment } 
 import { parseScopedProjectKey } from "@t3tools/client-runtime/environment";
 import { AVAILABLE_CONNECTION_STATE } from "@t3tools/client-runtime/connection";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { assignProjectColors } from "../projectIdentity";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { serverEnvironment } from "./server";
 
@@ -60,6 +62,34 @@ export function useProjectIconFallbacks(
     key === null ? undefined : byKey.get(key),
   );
   return matches ?? EMPTY_ICON_FALLBACKS;
+}
+
+/** Every checkout's project color, by physical project key: chosen if there is one, else automatic. */
+const projectColorsByKeyAtom = Atom.family((settings: ProjectGroupingSettings) =>
+  Atom.make((get) => {
+    const groups = buildProjectGroups({
+      projects: get(environmentProjects.projectsAtom),
+      settings,
+      groupScratchProjects: true,
+    });
+    const colors = assignProjectColors(
+      groups.map((group) => group.members.map(({ project }) => project)),
+    );
+    return new Map(
+      groups.flatMap((group, index) =>
+        group.members.map((member) => [member.physicalProjectKey, colors[index]!] as const),
+      ),
+    );
+  }).pipe(Atom.withLabel("web-project-colors")),
+);
+
+/** Undefined for a project the environments no longer list. */
+export function useProjectColor(
+  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">,
+  settings: ProjectGroupingSettings,
+) {
+  const key = derivePhysicalProjectKey(project);
+  return useAtomValue(projectColorsByKeyAtom(settings), (byKey) => byKey.get(key));
 }
 
 export const projectEnvironment = createProjectEnvironmentAtoms(connectionAtomRuntime, {

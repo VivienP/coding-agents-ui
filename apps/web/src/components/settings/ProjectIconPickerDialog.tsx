@@ -16,7 +16,8 @@ import {
 } from "../../projectIconOptions";
 import { cn } from "~/lib/utils";
 import { lucideIconByName } from "../../lib/lucideIconByName";
-import { ProjectIconGlyph } from "../ProjectFavicon";
+import { useAutomaticProjectColor } from "../../hooks/useAutomaticProjectColor";
+import { ProjectIconGlyph, type ProjectFaviconProject } from "../ProjectFavicon";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -49,12 +50,14 @@ export interface ProjectIconDraft {
 export function initialProjectIconDraft(
   current: ProjectIconOverride | null | undefined,
   name: string,
+  automaticColor?: ProjectIconColor,
 ): ProjectIconDraft {
   const automatic = deriveProjectIdentity(name);
   return {
     mode: current?.kind ?? "lucide",
     iconName: current?.kind === "lucide" ? current.name : DEFAULT_ICON,
-    color: current && current.kind !== "emoji" ? current.color : automatic.color,
+    color:
+      current && current.kind !== "emoji" ? current.color : (automaticColor ?? automatic.color),
     letters: current?.kind === "monogram" ? current.text : automatic.monogram,
     emoji: current?.kind === "emoji" ? current.emoji : "💻",
   };
@@ -434,13 +437,13 @@ export function ProjectIconPicker({
 
 export function ProjectIconPickerDialog({
   current,
-  projectName,
+  project,
   open,
   onOpenChange,
   onSelect,
 }: {
   readonly current: ProjectIconOverride | null;
-  readonly projectName: string;
+  readonly project: ProjectFaviconProject;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSelect: (icon: ProjectIconOverride) => void;
@@ -451,7 +454,7 @@ export function ProjectIconPickerDialog({
         {/* The popup mounts per open, so the draft below starts from `current` each time. */}
         <ProjectIconPickerBody
           current={current}
-          projectName={projectName}
+          project={project}
           onClose={() => onOpenChange(false)}
           onSelect={onSelect}
         />
@@ -462,17 +465,21 @@ export function ProjectIconPickerDialog({
 
 function ProjectIconPickerBody({
   current,
-  projectName,
+  project,
   onClose,
   onSelect,
 }: {
   readonly current: ProjectIconOverride | null;
-  readonly projectName: string;
+  readonly project: ProjectFaviconProject;
   readonly onClose: () => void;
   readonly onSelect: (icon: ProjectIconOverride) => void;
 }) {
   const gt = useGT();
-  const [draft, setDraft] = useState(() => initialProjectIconDraft(current, projectName));
+  const projectName = project.title;
+  const automaticColor = useAutomaticProjectColor(project);
+  const [draft, setDraft] = useState(() =>
+    initialProjectIconDraft(current, projectName, automaticColor),
+  );
   const icon = projectIconFromDraft(draft);
   const shown = icon ?? {
     kind: "monogram",
